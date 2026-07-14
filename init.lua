@@ -48,6 +48,8 @@ local units = {
   botright = function(x, y) return { x = 1 - (x / 100), y = 1 - (y / 100), w = x / 100, h = y / 100 } end,
 
   maximum = { x = 0.00, y = 0.00, w = 1.00, h = 1.00 },
+
+  center = function(x, y) return { x = (1 - (x / 100)) / 2, y = (1 - (y / 100)) / 2, w = x / 100, h = y / 100 } end,
 }
 
 local latestMove = {
@@ -171,8 +173,12 @@ function obj:toggleZoom() self.hs.window.focusedWindow():toggleZoom() end
 
 function obj:center()
   latestMove.direction = 'center'
-  self.hs.window.focusedWindow():centerOnScreen(nil, true, 0)
- end
+  if self.centerSize then
+    self:move(units.center(self.centerSize.w, self.centerSize.h))
+  else
+    self.hs.window.focusedWindow():centerOnScreen(nil, true, 0)
+  end
+end
 
 function obj:nextScreen()
   self.hs.window.focusedWindow():moveToScreen(self.hs.window.focusedWindow():screen():next(), false, true, 0)
@@ -274,5 +280,26 @@ end
 
 -- Set default steps to 50%, as it's the ShiftIt default
 obj:setWindowCyclingSizes({ 50 }, { 50 }, true)
+
+--- HammerspoonShiftIt:setCenterSize(width, height)
+--- Method
+--- Configures the `center` action to resize the window to the given percentage of the
+--- screen before centering it. Call with no arguments to restore the default behaviour,
+--- which centers the window without resizing it.
+---
+--- Parameters:
+---  * width - (optional) percentage (0-100) of the screen width the window should be resized to
+---  * height - (optional) percentage (0-100) of the screen height the window should be resized to
+function obj:setCenterSize(width, height)
+  if width == nil and height == nil then
+    self.centerSize = nil
+    return
+  end
+  if type(width) ~= 'number' or type(height) ~= 'number' or width <= 0 or width > 100 or height <= 0 or height > 100 then
+    print('Invalid arguments in setCenterSize, both width and height should be numbers between 0 and 100')
+    return
+  end
+  self.centerSize = { w = width, h = height }
+end
 
 return obj

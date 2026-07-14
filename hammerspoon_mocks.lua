@@ -44,6 +44,16 @@ function window:screen()
     return self._screen
 end
 
+function window:centerOnScreen(_, _, _)
+    local s = self._screen.rect
+    self.rect = {
+        x = s.x + ((s.w - self.rect.w) / 2),
+        y = s.y + ((s.h - self.rect.h) / 2),
+        w = self.rect.w,
+        h = self.rect.h,
+    }
+end
+
 function window:move(rect, _, _, _)
     lu.assertIsNumber(rect.x)
     lu.assertIsNumber(rect.y)

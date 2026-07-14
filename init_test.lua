@@ -357,4 +357,36 @@ function TestShiftIt.testMultipleWindowSizeStepsWithMultipleWindows()
     lu.assertEquals(hsmocks.window.rect, { x = 0, y = 0, w = 600, h = 800 })
 end
 
+function TestShiftIt.testCenterDefaultDoesNotResize()
+    shiftit:setCenterSize()
+    hsmocks.window.rect = { x = 0, y = 0, w = 400, h = 300 }
+    shiftit:center()
+    lu.assertEquals(hsmocks.window.rect, { x = 400, y = 250, w = 400, h = 300 })
+end
+
+function TestShiftIt.testCenterWithConfiguredSize()
+    shiftit:setCenterSize(50, 50)
+    hsmocks.window.rect = { x = 0, y = 0, w = 400, h = 300 }
+    shiftit:center()
+    lu.assertEquals(hsmocks.window.rect, { x = 300, y = 200, w = 600, h = 400 })
+    shiftit:setCenterSize()
+end
+
+function TestShiftIt.testSetCenterSizeValidation()
+    shiftit:setCenterSize(50, 50)
+    lu.assertEquals(shiftit.centerSize, { w = 50, h = 50 })
+
+    shiftit:setCenterSize(150, 50)
+    lu.assertEquals(shiftit.centerSize, { w = 50, h = 50 }, 'width above 100 should be rejected')
+
+    shiftit:setCenterSize(50, 0)
+    lu.assertEquals(shiftit.centerSize, { w = 50, h = 50 }, 'height of 0 should be rejected')
+
+    shiftit:setCenterSize('a', 50)
+    lu.assertEquals(shiftit.centerSize, { w = 50, h = 50 }, 'non-numeric width should be rejected')
+
+    shiftit:setCenterSize()
+    lu.assertNil(shiftit.centerSize)
+end
+
 os.exit(lu.LuaUnit.run())

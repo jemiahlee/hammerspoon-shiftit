@@ -153,6 +153,19 @@ The above settings will toggle the window through these steps, when repeatingly 
 
 ![Window Cycling Sizes visualised for left action](https://github.com/peterklijn/hammerspoon-shiftit/blob/master/images/window-cycling-sizes-visualised.png?raw=true)
 
+### Configure center size
+
+By default, `center` re-centers the window on screen without resizing it. You can make `center` also resize the window by adding the following line after loading the ShiftIt spoon:
+
+```lua
+spoon.ShiftIt:setCenterSize(80, 80)
+```
+
+The first argument (`80`) sets the window width as a percentage of the screen width.
+The second argument (`80`) sets the window height as a percentage of the screen height.
+
+Call `spoon.ShiftIt:setCenterSize()` with no arguments to restore the default (center without resizing).
+
 ### Overriding key mappings
 
 You can pass the part of the key mappings that you want to override to the `bindHotkeys()` function. For example:
