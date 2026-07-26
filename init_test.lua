@@ -11,6 +11,7 @@ shiftit.hs = hsmocks
 function TestShiftIt.setUp()
     hsmocks:reset()
     shiftit:setWindowCyclingSizes({ 50 }, { 50 }, true)
+    shiftit.locationSizes = {}
 end
 
 function TestShiftIt.testBindDefault()
@@ -387,6 +388,53 @@ function TestShiftIt.testSetCenterSizeValidation()
 
     shiftit:setCenterSize()
     lu.assertNil(shiftit.centerSize)
+end
+
+function TestShiftIt.testSetLocationSizeOverridesBothAxes()
+    shiftit:setLocationSize('left', { 40 }, { 60 }, true)
+    hsmocks:reset()
+    shiftit:left()
+    lu.assertEquals(hsmocks.window.rect, { x = 0, y = 0, w = 480, h = 480 })
+end
+
+function TestShiftIt.testSetLocationSizeOnlyAffectsThatLocation()
+    shiftit:setLocationSize('left', { 40 }, { 60 }, true)
+    hsmocks:reset()
+
+    shiftit:right()
+    lu.assertEquals(hsmocks.window.rect, { x = 600, y = 0, w = 600, h = 800 }, 'right stays full height by default')
+
+    shiftit:up()
+    lu.assertEquals(hsmocks.window.rect, { x = 0, y = 0, w = 1200, h = 400 }, 'up stays full width by default')
+end
+
+function TestShiftIt.testSetLocationSizeIndependentCycle()
+    shiftit:setLocationSize('upleft', { 50, 75 }, { 50, 25 }, true)
+    hsmocks:reset()
+    local expectSteps = {
+        { x = 0, y = 0, w = 600, h = 400 },
+        { x = 0, y = 0, w = 900, h = 200 },
+        { x = 0, y = 0, w = 600, h = 400 },
+    }
+    for i, expect in ipairs(expectSteps) do
+        shiftit:upleft()
+        lu.assertEquals(hsmocks.window.rect, expect, 'step ' .. i)
+    end
+end
+
+function TestShiftIt.testSetLocationSizeValidation()
+    shiftit:setLocationSize('bogus', { 50 }, { 50 })
+    lu.assertNil(shiftit.locationSizes['bogus'], 'unknown location should be rejected')
+
+    shiftit:setLocationSize('left', {}, { 50 })
+    lu.assertNil(shiftit.locationSizes['left'], 'empty stepsX should be rejected')
+
+    shiftit:setLocationSize('left', { 50 }, {})
+    lu.assertNil(shiftit.locationSizes['left'], 'empty stepsY should be rejected')
+
+    shiftit:setLocationSize('left', { 40 }, { 60 }, true)
+    lu.assertEquals(shiftit.locationSizes['left'].x, { 40 })
+    lu.assertEquals(shiftit.locationSizes['left'].y, { 60 })
 end
 
 os.exit(lu.LuaUnit.run())

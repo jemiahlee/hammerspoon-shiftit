@@ -37,11 +37,6 @@ obj.mapping = {
 }
 
 local units = {
-  left  = function(x, _) return { x = 0.00, y = 0.00, w = x / 100, h = 1.00 } end,
-  right = function(x, _) return { x = 1 - (x / 100), y = 0.00, w = x / 100, h = 1.00 } end,
-  top   = function(_, y) return { x = 0.00, y = 0.00, w = 1.00, h = y / 100 } end,
-  bot   = function(_, y) return { x = 0.00, y = 1 - (y / 100), w = 1.00, h = y / 100 } end,
-
   upleft   = function(x, y) return { x = 0.00, y = 0.00, w = x / 100, h = y / 100 } end,
   upright  = function(x, y) return { x = 1 - (x / 100), y = 0.00, w = x / 100, h = y / 100 } end,
   botleft  = function(x, y) return { x = 0.00, y = 1 - (y / 100), w = x / 100, h = y / 100 } end,
@@ -51,6 +46,17 @@ local units = {
 
   center = function(x, y) return { x = (1 - (x / 100)) / 2, y = (1 - (y / 100)) / 2, w = x / 100, h = y / 100 } end,
 }
+-- left/up share the top-left origin, right/down share the corners they anchor to;
+-- their default axis (see fullAxis below) is what keeps them full-height/full-width by default
+units.left = units.upleft
+units.top = units.upleft
+units.right = units.upright
+units.bot = units.botleft
+
+-- a location that isn't configured cycles through this single 100% step on its unused axis,
+-- preserving the classic ShiftIt full-height/full-width behaviour for left/right/up/down
+local fullAxisSteps = { 100 }
+local fullAxisNextMap = { [100] = 100 }
 
 local latestMove = {
   windowId = -1,
@@ -61,18 +67,35 @@ local latestMove = {
 
 function obj:move(unit) self.hs.window.focusedWindow():move(unit, nil, true, 0) end
 
-function obj:moveWithCycles(unitFn)
-  local windowId = self.hs.window.focusedWindow():id()
-  local sameMoveAction = latestMove.windowId == windowId and latestMove.direction == unitFn
-  if sameMoveAction then
-    latestMove.stepX = obj.nextCycleSizeX[latestMove.stepX]
-    latestMove.stepY = obj.nextCycleSizeY[latestMove.stepY]
+-- Resolves the x/y cycle steps to use for a location: an explicit per-location
+-- override if configured via setLocationSize, otherwise the global cycle sizes
+-- for the axis the location traditionally resizes, and a fixed 100% for the other.
+function obj:sizesFor(location)
+  local override = self.locationSizes[location]
+  if override then return override end
+
+  if location == 'left' or location == 'right' then
+    return { x = self.cycleSizesX, nextX = self.nextCycleSizeX, y = fullAxisSteps, nextY = fullAxisNextMap }
+  elseif location == 'up' or location == 'down' then
+    return { x = fullAxisSteps, nextX = fullAxisNextMap, y = self.cycleSizesY, nextY = self.nextCycleSizeY }
   else
-    latestMove.stepX = obj.cycleSizesX[1]
-    latestMove.stepY = obj.cycleSizesY[1]
+    return { x = self.cycleSizesX, nextX = self.nextCycleSizeX, y = self.cycleSizesY, nextY = self.nextCycleSizeY }
+  end
+end
+
+function obj:moveWithCycles(location, unitFn)
+  local sizes = self:sizesFor(location)
+  local windowId = self.hs.window.focusedWindow():id()
+  local sameMoveAction = latestMove.windowId == windowId and latestMove.direction == location
+  if sameMoveAction then
+    latestMove.stepX = sizes.nextX[latestMove.stepX]
+    latestMove.stepY = sizes.nextY[latestMove.stepY]
+  else
+    latestMove.stepX = sizes.x[1]
+    latestMove.stepY = sizes.y[1]
   end
   latestMove.windowId = windowId
-  latestMove.direction = unitFn
+  latestMove.direction = location
 
   local before = self.hs.window.focusedWindow():frame()
   self:move(unitFn(latestMove.stepX, latestMove.stepY))
@@ -83,7 +106,7 @@ function obj:moveWithCycles(unitFn)
     local after = self.hs.window.focusedWindow():frame()
     if before.x == after.x and before.y == after.y
         and before.w == after.w and before.h == after.h then
-      self:moveWithCycles(unitFn)
+      self:moveWithCycles(location, unitFn)
     end
   end
 end
@@ -146,21 +169,21 @@ function obj:resizeWindowInSteps(increment)
   self:move({ x = x, y = y, w = w, h = h })
 end
 
-function obj:left() self:moveWithCycles(units.left) end
+function obj:left() self:moveWithCycles('left', units.left) end
 
-function obj:right() self:moveWithCycles(units.right) end
+function obj:right() self:moveWithCycles('right', units.right) end
 
-function obj:up() self:moveWithCycles(units.top) end
+function obj:up() self:moveWithCycles('up', units.top) end
 
-function obj:down() self:moveWithCycles(units.bot) end
+function obj:down() self:moveWithCycles('down', units.bot) end
 
-function obj:upleft() self:moveWithCycles(units.upleft) end
+function obj:upleft() self:moveWithCycles('upleft', units.upleft) end
 
-function obj:upright() self:moveWithCycles(units.upright) end
+function obj:upright() self:moveWithCycles('upright', units.upright) end
 
-function obj:botleft() self:moveWithCycles(units.botleft) end
+function obj:botleft() self:moveWithCycles('botleft', units.botleft) end
 
-function obj:botright() self:moveWithCycles(units.botright) end
+function obj:botright() self:moveWithCycles('botright', units.botright) end
 
 function obj:maximum()
   latestMove.direction = 'maximum'
@@ -253,18 +276,19 @@ local function join(items, separator)
   return res
 end
 
+local function listToNextMap(list)
+  local res = {}
+  for i, item in ipairs(list) do
+    local prev = (list[i - 1] == nil and list[#list] or list[i - 1])
+    res[prev] = item
+  end
+  return res
+end
+
 function obj:setWindowCyclingSizes(stepsX, stepsY, skip_print)
   if #stepsX < 1 or #stepsY < 1 then
     print('Invalid arguments in setWindowCyclingSizes, both dimensions should have at least 1 step')
     return
-  end
-  local function listToNextMap(list)
-    local res = {}
-    for i, item in ipairs(list) do
-      local prev = (list[i - 1] == nil and list[#list] or list[i - 1])
-      res[prev] = item
-    end
-    return res
   end
 
   self.cycleSizesX = stepsX
@@ -275,6 +299,45 @@ function obj:setWindowCyclingSizes(stepsX, stepsY, skip_print)
   if not skip_print then
     print('Cycle sizes for horizontal:', join(stepsX, ' -> '))
     print('Cycle sizes for vertical:', join(stepsY, ' -> '))
+  end
+end
+
+obj.locationSizes = {}
+local validLocations = {
+  left = true, right = true, up = true, down = true,
+  upleft = true, upright = true, botleft = true, botright = true,
+}
+
+--- HammerspoonShiftIt:setLocationSize(location, stepsX, stepsY, skip_print)
+--- Method
+--- Configures the width and height percentage cycle steps for a single window
+--- location, independently of the other locations. Overrides the global cycle
+--- sizes set by setWindowCyclingSizes for that location only.
+---
+--- Parameters:
+---  * location - one of: left, right, up, down, upleft, upright, botleft, botright
+---  * stepsX - list of width percentages (0-100) to cycle through on repeat press
+---  * stepsY - list of height percentages (0-100) to cycle through on repeat press
+function obj:setLocationSize(location, stepsX, stepsY, skip_print)
+  if not validLocations[location] then
+    print('Invalid location in setLocationSize:', tostring(location))
+    return
+  end
+  if #stepsX < 1 or #stepsY < 1 then
+    print('Invalid arguments in setLocationSize, both dimensions should have at least 1 step')
+    return
+  end
+
+  self.locationSizes[location] = {
+    x = stepsX,
+    y = stepsY,
+    nextX = listToNextMap(stepsX),
+    nextY = listToNextMap(stepsY),
+  }
+
+  if not skip_print then
+    print('Cycle sizes for ' .. location .. ' horizontal:', join(stepsX, ' -> '))
+    print('Cycle sizes for ' .. location .. ' vertical:', join(stepsY, ' -> '))
   end
 end
 

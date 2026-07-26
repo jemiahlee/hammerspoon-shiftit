@@ -153,6 +153,20 @@ The above settings will toggle the window through these steps, when repeatingly 
 
 ![Window Cycling Sizes visualised for left action](https://github.com/peterklijn/hammerspoon-shiftit/blob/master/images/window-cycling-sizes-visualised.png?raw=true)
 
+### Configure per-location window size
+
+`setWindowCyclingSizes` sets the same horizontal steps for `left`/`right` and the same vertical steps for `up`/`down` (and both for the corners). To configure a single location independently on both axes, use `setLocationSize` after loading the ShiftIt spoon:
+
+```lua
+spoon.ShiftIt:setLocationSize('left', { 40 }, { 60 })
+```
+
+The location (`'left'`) is one of: `left`, `right`, `up`, `down`, `upleft`, `upright`, `botleft`, `botright`.
+The second argument (`{ 40 }`) sets the width cycle steps for that location.
+The third argument (`{ 60 }`) sets the height cycle steps for that location.
+
+This overrides `setWindowCyclingSizes` for that location only — other locations keep the global cycle sizes. By default `left`/`right` stay full-height and `up`/`down` stay full-width; `setLocationSize` lets you resize on both axes, e.g. a `left` that only takes up 60% of the screen height.
+
 ### Configure center size
 
 By default, `center` re-centers the window on screen without resizing it. You can make `center` also resize the window by adding the following line after loading the ShiftIt spoon:
